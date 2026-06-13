@@ -30,8 +30,8 @@ name = "bms-table-fetch"
 path = "src/main.rs"
 
 [dependencies]
-bms-table = "0.12"
-reqwest = "0.13"
+bms-table = "0.13"
+reqwest = { version = "0.13", features = ["cookies"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
 
 env_logger = "0.11"

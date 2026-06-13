@@ -3,12 +3,11 @@
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use anyhow::Result;
-use bms_table::fetch::reqwest::Fetcher;
 use log::{info, warn};
 use tokio::fs;
 use url::Url;
 
-use crate::fetch::fetch_and_save_table;
+use crate::fetch::{fetch_and_save_table, make_lenient_client};
 use crate::filesystem::clean_tmp_files;
 use crate::overlay;
 use crate::scan;
@@ -75,17 +74,17 @@ pub async fn run_tables(args: &Args) -> Result<()> {
     let base_dir = &args.output_dir;
     fs::create_dir_all(base_dir).await?;
 
-    let fetcher = Arc::new(Fetcher::lenient()?);
+    let client = Arc::new(make_lenient_client()?);
     let mut join_set = tokio::task::JoinSet::new();
 
     for (url, info) in active.table_info_map {
-        let fetcher = Arc::clone(&fetcher);
+        let client = Arc::clone(&client);
         let base_dir = base_dir.clone();
         let old_dir = active.old_dir_map.get(&url).cloned();
         let name = info.name.clone();
 
         join_set.spawn(async move {
-            if let Err(e) = fetch_and_save_table(&fetcher, info, &base_dir, old_dir).await {
+            if let Err(e) = fetch_and_save_table(&client, info, &base_dir, old_dir).await {
                 warn!(
                     "Failed to fetch {} from {} -> {}",
                     name,

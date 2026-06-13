@@ -11,12 +11,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Result;
-use bms_table::fetch::reqwest::Fetcher;
 use log::{info, warn};
+use reqwest::Client;
 use tokio::fs;
 use url::Url;
 
-use crate::fetch::{fetch_and_save_table, fetch_list_sources};
+use crate::fetch::{fetch_and_save_table, fetch_list_sources, make_lenient_client};
 use crate::filesystem::clean_tmp_files;
 use crate::orphan::{compute_orphans, execute_orphans};
 use crate::output::{write_indexes, write_tables_json};
@@ -38,7 +38,7 @@ pub struct SyncEngine {
     list_names: Vec<String>,
 
     // Runtime
-    fetcher: Arc<Fetcher>,
+    client: Arc<Client>,
 }
 
 impl SyncEngine {
@@ -46,7 +46,7 @@ impl SyncEngine {
     ///
     /// # Errors
     ///
-    /// Returns an error if the HTTP fetcher cannot be initialized.
+    /// Returns an error if the HTTP client cannot be initialized.
     pub fn new(
         list_config_path: PathBuf,
         table_config_path: PathBuf,
@@ -62,7 +62,7 @@ impl SyncEngine {
             table_dir,
             index_dir,
             list_names,
-            fetcher: Arc::new(Fetcher::lenient()?),
+            client: Arc::new(make_lenient_client()?),
         })
     }
 
@@ -152,7 +152,7 @@ impl SyncEngine {
         let mut join_set = tokio::task::JoinSet::new();
 
         for (url, info) in &active.table_info_map {
-            let fetcher = Arc::clone(&self.fetcher);
+            let client = Arc::clone(&self.client);
             let info = info.clone();
             let url = url.clone();
             let base_dir = self.table_dir.clone();
@@ -160,7 +160,7 @@ impl SyncEngine {
             let name = info.name.clone();
 
             join_set.spawn(async move {
-                if let Err(e) = fetch_and_save_table(&fetcher, info, &base_dir, old_dir).await {
+                if let Err(e) = fetch_and_save_table(&client, info, &base_dir, old_dir).await {
                     warn!(
                         "Failed to fetch {} from {} -> {}",
                         name,
